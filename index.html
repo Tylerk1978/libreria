@@ -479,6 +479,8 @@ textarea.quotesarea{min-height:0;height:58px;overflow:hidden;resize:none}
     <label for="fAuthorSort">Nell'elenco autori (cognome e nome)</label>
     <input class="field" id="fAuthorSort" autocomplete="off">
     <datalist id="authorList"></datalist>
+    <button type="button" class="btn ghost small" id="fAuto" style="margin-top:10px">Compila da internet</button>
+    <div class="hint" id="fAutoHint"></div>
     <label>Copertina</label>
     <div class="fcover">
       <div class="fcover-prev" id="fCoverPrev"></div>
@@ -575,7 +577,7 @@ textarea.quotesarea{min-height:0;height:58px;overflow:hidden;resize:none}
 
 <script>
 (() => {
-const APP_VERSION = "1.55";
+const APP_VERSION = "1.56";
 const PALETTE = ["#7a2e2a","#2f4a3a","#23395b","#c49a3a","#e6d9bd","#1f1d1b","#2c5d63","#5a3550","#a2512b","#6b7b8c","#6b6a3a","#8c2f4b","#3d3a6b","#b8b2a3","#45604d","#9b6b43"];
 const NOW_YEAR = new Date().getFullYear();
 const state = { fIsbn: null, mode: "spine", books: [], view: NOW_YEAR, q: "", author: "", tag: "", ftags: [], newId: null, editing: null, rating: 0, color: "" };
@@ -993,6 +995,26 @@ async function openAuthorPicker(name){
     $("menuOv").hidden = true; if (statsAuthor && authorKey(statsAuthor) === k) drawAuthorPhoto(statsAuthor);
   };
 }
+/* ---------- Richieste a Wikipedia/Wikidata/Open Library: se il sito risponde "troppe richieste" aspetto e riprovo ---------- */
+const netSleep = ms => new Promise(r => setTimeout(r, ms));
+async function wjson(url, opts){
+  const wiki = /wiki(pedia|data)\.org\/w\/api\.php/.test(url);
+  if (wiki && !/maxlag=/.test(url)) url += "&maxlag=5";
+  for (let att = 0; att < 4; att++){
+    let r = null;
+    try { r = await fetch(url, opts); } catch(e){ r = null; }
+    if (r && r.ok){
+      const j = await r.json().catch(() => null);
+      if (j && j.error && /maxlag|ratelimit/i.test(j.error.code || "")){ await netSleep(2000 * (att + 1)); continue; }
+      if (j) return j;
+      throw { code: "net" };
+    }
+    if (r && r.status !== 429 && r.status < 500) throw { code: "net", status: r.status };
+    const ra = r && Number(r.headers.get("retry-after"));
+    await netSleep(ra ? Math.min(ra, 20) * 1000 : 1500 * Math.pow(2, att));
+  }
+  throw { code: "net" };
+}
 /* ---------- Biografia e opere dell'autore: Wikipedia italiana, poi inglese, poi Wikidata ---------- */
 const authorPageCache = new Map();
 const isWriterPage = p => WRITER_RE.test(p.description || "") || WRITER_RE.test((p.extract || "").slice(0, 400));
@@ -1009,13 +1031,39 @@ async function authorWikiPage(name, lang){
   const suff = lang === "it" ? ["scrittore", "scrittrice", "poeta", "giornalista", "autore"] : ["writer", "author", "novelist", "poet"];
   const base = `https://${lang}.wikipedia.org/w/api.php?action=query&format=json&origin=*&redirects=1&${props}&`;
   // 1) titoli esatti: "Nome Cognome", "Nome Cognome (scrittore)"…
-  let r = await fetch(base + "titles=" + encodeURIComponent([name, ...suff.map(x => `${name} (${x})`)].join("|"))); if (!r.ok) throw 0;
-  let pages = Object.values((await r.json()).query?.pages || {}).filter(p => okPage(p) && isWriterPage(p));
+  let pages = Object.values((await wjson(base + "titles=" + encodeURIComponent([name, ...suff.map(x => `${name} (${x})`)].join("|")))).query?.pages || {}).filter(p => okPage(p) && isWriterPage(p));
   if (pages.length) return mk(pages.find(p => anorm(p.title) === anorm(name)) || pages[0]);
   // 2) ricerca libera: nomi scritti in modo diverso (iniziali, accenti, secondi nomi)
-  r = await fetch(base + "generator=search&gsrlimit=8&gsrsearch=" + encodeURIComponent(name)); if (!r.ok) throw 0;
-  pages = Object.values((await r.json()).query?.pages || {}).sort((x, y) => x.index - y.index).filter(p => okPage(p) && isWriterPage(p) && sameAuthorName(p.title, name));
+  pages = Object.values((await wjson(base + "generator=search&gsrlimit=8&gsrsearch=" + encodeURIComponent(name))).query?.pages || {}).sort((x, y) => x.index - y.index).filter(p => okPage(p) && isWriterPage(p) && sameAuthorName(p.title, name));
   return pages.length ? mk(pages[0]) : null;
+}
+// Pagina Wikipedia di cui conosco già il titolo esatto (da Wikidata)
+async function wikiPageByTitle(lang, title){
+  const j = await wjson(`https://${lang}.wikipedia.org/w/api.php?action=query&format=json&origin=*&redirects=1&prop=extracts|description|pageprops|pageimages&piprop=thumbnail&pithumbsize=1000&exintro=1&explaintext=1&titles=` + encodeURIComponent(title));
+  const p = Object.values(j.query?.pages || {}).find(okPage);
+  return p ? { lang, title: p.title, qid: (p.pageprops || {}).wikibase_item || null, extract: (p.extract || "").trim(), thumb: (p.thumbnail || {}).source || null } : null;
+}
+// Professioni da scrittore su Wikidata (scrittore, romanziere, poeta, giornalista, saggista, drammaturgo…)
+const WRITER_OCC = new Set(["Q36180","Q6625963","Q49757","Q1930187","Q11774202","Q214917","Q28389","Q4964182","Q201788","Q333634","Q4853732","Q18844224","Q15949613","Q12144794","Q482980","Q1086863","Q18814623","Q715301","Q1607826","Q8178443","Q1622272"]);
+const wdName = (ent, l) => ent?.[l]?.it?.value || ent?.[l]?.en?.value || "";
+// Cerca l'autore su Wikidata: deve essere una persona con una professione da scrittore (o descritta così)
+async function wdFindAuthor(name){
+  const sj = await wjson(`https://www.wikidata.org/w/api.php?action=wbsearchentities&format=json&origin=*&language=it&uselang=it&type=item&limit=8&search=${encodeURIComponent(name)}`);
+  const ids = (sj.search || []).map(x => x.id); if (!ids.length) return null;
+  const ej = await wjson(`https://www.wikidata.org/w/api.php?action=wbgetentities&format=json&origin=*&props=claims|sitelinks|descriptions|labels|aliases&languages=it|en&sitefilter=itwiki|enwiki&ids=${ids.join("|")}`);
+  for (const id of ids){
+    const e = (ej.entities || {})[id]; if (!e) continue;
+    const c = e.claims || {}, val = k => (c[k] || []).map(x => x.mainsnak?.datavalue?.value?.id).filter(Boolean);
+    if (!val("P31").includes("Q5")) continue;
+    const names = [wdName(e, "labels"), ...["it", "en"].flatMap(l => ((e.aliases || {})[l] || []).map(a => a.value))].filter(Boolean);
+    if (!names.some(n => sameAuthorName(n, name))) continue;
+    const desc = [(e.descriptions || {}).it?.value, (e.descriptions || {}).en?.value].filter(Boolean).join(" ");
+    if (!val("P106").some(o => WRITER_OCC.has(o)) && !WRITER_RE.test(desc)) continue;
+    const img = (c.P18 || [])[0]?.mainsnak?.datavalue?.value;
+    return { qid: id, it: e.sitelinks?.itwiki?.title || null, en: e.sitelinks?.enwiki?.title || null,
+      image: img ? `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(img.replace(/ /g, "_"))}?width=1000` : null };
+  }
+  return null;
 }
 // Trova le pagine Wikipedia dell'autore (italiana e inglese), una volta sola per sessione
 async function findAuthorPages(name){
@@ -1023,26 +1071,44 @@ async function findAuthorPages(name){
   if (authorPageCache.has(ck)) return authorPageCache.get(ck);
   const out = {};
   for (const lang of ["it", "en"]){ try { out[lang] = await authorWikiPage(q, lang); } catch(e){ out.err = true; } }
+  // se manca una delle due pagine, chiedo a Wikidata chi è l'autore e quali sono le sue pagine
+  if (!out.it || !out.en || !(out.it || out.en).qid){
+    try {
+      const wd = await wdFindAuthor(q);
+      if (wd){
+        out.qid = wd.qid; out.image = wd.image;
+        for (const lang of ["it", "en"]) if (!out[lang] && wd[lang]){ try { out[lang] = await wikiPageByTitle(lang, wd[lang]); } catch(e){ out.err = true; } }
+      }
+    } catch(e){ out.err = true; }
+  }
+  out.qid = out.qid || (out.it && out.it.qid) || (out.en && out.en.qid) || null;
   if (!out.err) authorPageCache.set(ck, out);
   return out;
 }
 async function wikidataImage(qid){
-  const r = await fetch(`https://www.wikidata.org/w/api.php?action=wbgetclaims&format=json&origin=*&property=P18&entity=${qid}`); if (!r.ok) return null;
-  const f = (((await r.json()).claims || {}).P18 || [])[0]?.mainsnak?.datavalue?.value;
+  const f = (((await wjson(`https://www.wikidata.org/w/api.php?action=wbgetclaims&format=json&origin=*&property=P18&entity=${qid}`)).claims || {}).P18 || [])[0]?.mainsnak?.datavalue?.value;
   return f ? `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(f.replace(/ /g, "_"))}?width=1000` : null;
 }
 // Tutte le foto possibili per l'autore, dalla più affidabile
 async function authorPhotoSources(name){
   const pg = await findAuthorPages(name), out = [];
   for (const l of ["it", "en"]) if (pg[l] && pg[l].thumb) out.push({ src: pg[l].thumb, thumb: pg[l].thumb, label: pg[l].title, from: "Wikipedia " + l, exact: true });
-  const qid = (pg.it && pg.it.qid) || (pg.en && pg.en.qid);
-  if (qid){ try { const u = await wikidataImage(qid); if (u) out.push({ src: u, thumb: u.replace("width=1000", "width=300"), label: "Wikimedia Commons", from: "Wikidata", exact: true }); } catch(e){} }
+  if (pg.image) out.push({ src: pg.image, thumb: pg.image.replace("width=1000", "width=300"), label: "Wikimedia Commons", from: "Wikidata", exact: true });
+  const qid = pg.qid;
+  if (qid && !pg.image){ try { const u = await wikidataImage(qid); if (u) out.push({ src: u, thumb: u.replace("width=1000", "width=300"), label: "Wikimedia Commons", from: "Wikidata", exact: true }); } catch(e){} }
   try { out.push(...await authorOLCandidates(authorSearchName(name))); } catch(e){}
   const seen = new Set(); return out.filter(c => !seen.has(c.src) && seen.add(c.src));
 }
 async function findAuthorBio(name){
   const pg = await findAuthorPages(name);
   for (const lang of ["it", "en"]){ const p = pg[lang]; if (p && p.extract.length > 40) return { text: p.extract.replace(/\n{2,}/g, "\n\n"), from: "Wikipedia" + (lang === "it" ? "" : " (inglese)") }; }
+  try { // ultima possibilità: la biografia di Open Library (in inglese)
+    const q = authorSearchName(name), n = anorm(q);
+    const sj = await wjson("https://openlibrary.org/search/authors.json?limit=8&q=" + encodeURIComponent(q));
+    const d = (sj.docs || []).filter(d => anorm(d.name || "") === n).sort((a, b) => (b.work_count || 0) - (a.work_count || 0))[0];
+    if (d){ const a = await wjson(`https://openlibrary.org/authors/${d.key}.json`); const bio = String(typeof a.bio === "object" ? a.bio?.value || "" : a.bio || "").replace(/\([^)]*https?:[^)]*\)/g, "").trim();
+      if (bio.length > 40) return { text: bio.replace(/\r/g, "").replace(/\n{3,}/g, "\n\n"), from: "Open Library (inglese)" }; }
+  } catch(e){}
   return null;
 }
 // Ripulisce una riga di wikitesto: tiene solo il testo leggibile
@@ -1066,8 +1132,8 @@ function wikiListItems(wt){
   return out;
 }
 async function wikiParse(lang, params){
-  const r = await fetch(`https://${lang}.wikipedia.org/w/api.php?action=parse&format=json&origin=*&redirects=1&` + params);
-  if (!r.ok) throw 0; const j = await r.json(); if (j.error) throw 0; return j.parse;
+  const j = await wjson(`https://${lang}.wikipedia.org/w/api.php?action=parse&format=json&origin=*&redirects=1&` + params);
+  if (j.error || !j.parse) throw 0; return j.parse;
 }
 const WORKS_SEC = { it: /^(opere|opere principali|elenco delle opere|bibliografia|bibliografia essenziale|scritti|romanzi|romanzi e racconti|narrativa|produzione letteraria|opere letterarie|pubblicazioni|libri|opere pubblicate)$/i,
   en: /^(works|selected works|list of works|bibliography|selected bibliography|novels|books|publications|writings|published works|literary works|fiction)$/i };
@@ -1114,16 +1180,16 @@ async function worksFromWikidata(qid){
 }
 // Opere da Open Library: i titoli con più edizioni, in ordine di pubblicazione
 async function worksFromOL(name){
-  const r = await fetch("https://openlibrary.org/search.json?fields=title,first_publish_year,edition_count,author_name&limit=100&author=" + encodeURIComponent(name)); if (!r.ok) return [];
+  const oj = await wjson("https://openlibrary.org/search.json?fields=title,first_publish_year,edition_count,author_name&limit=100&author=" + encodeURIComponent(name));
   const n = anorm(name), seen = new Set();
-  const docs = ((await r.json()).docs || []).filter(d => (d.author_name || []).some(a => anorm(a) === n) && d.title)
+  const docs = (oj.docs || []).filter(d => (d.author_name || []).some(a => anorm(a) === n) && d.title)
     .sort((a, b) => (b.edition_count || 0) - (a.edition_count || 0)).filter(d => { const k = norm(d.title); return !seen.has(k) && seen.add(k); }).slice(0, 40)
     .sort((a, b) => (a.first_publish_year || 9999) - (b.first_publish_year || 9999));
   return docs.map(d => d.title + (d.first_publish_year ? ` (${d.first_publish_year})` : ""));
 }
 async function findAuthorWorks(name){
   const pg = await findAuthorPages(name);
-  const qid = (pg.it && pg.it.qid) || (pg.en && pg.en.qid);
+  const qid = pg.qid;
   let wd = null;
   if (pg.it){ try { const w = await worksFromWiki("it", pg.it.title); if (w.length >= 2) return { list: w, from: "Wikipedia" }; } catch(e){} }
   if (qid){ try { wd = await worksFromWikidata(qid); if (wd.length >= 3) return { list: wd, from: "Wikidata" }; } catch(e){} }
@@ -1206,7 +1272,7 @@ async function openAuthorBiosMenu(){
         done++; if ($("abProg")) $("abProg").textContent = prog();
       }
     };
-    await Promise.all([worker(), worker(), worker()]);
+    await Promise.all([worker(), worker()]);
     bioRun = null; Object.keys(aPhotoURLs).forEach(x => dropAuthorURL(x.slice(7)));
     if (ff || fb || fw) setMeta("lastChangeAt", new Date().toISOString());
     const rest = (await count()).todo;
@@ -1942,6 +2008,131 @@ async function findPubYear(b){
   return valid.length ? Math.min(...valid) : null;
 }
 
+/* ---------- Dati del libro da internet: trama, pagine, anno, copertina ---------- */
+const plain = t => String(t || "").replace(/<br\s*\/?>/gi, "\n").replace(/<\/p>/gi, "\n\n").replace(/<[^>]+>/g, "").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n").trim();
+function cutText(t, max = 1800){
+  t = String(t || "").trim(); if (t.length <= max) return t;
+  const c = t.slice(0, max), i = c.lastIndexOf(". "); return (i > max * 0.5 ? c.slice(0, i + 1) : c.trim() + "…");
+}
+function sameTitle(a, b){ const x = anorm(String(a).replace(/\s*\(.*\)$/, "")), y = anorm(b); return !!x && !!y && (x === y || (y.length > 5 && x.startsWith(y)) || (x.length > 5 && y.startsWith(x))); }
+const surnameOf = a => { const w = authorSearchName(a).split(/\s+/); return w[w.length - 1] || ""; };
+async function googleBooks(q, it){
+  if (Date.now() < googleBusyUntil) return [];
+  const r = await fetch(`https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(q)}&maxResults=20&printType=books${it ? "&langRestrict=it" : ""}`);
+  if (r.status === 429){ googleBusyUntil = Date.now() + 20000; return []; }
+  if (!r.ok) return []; return ((await r.json()).items || []).map(x => x.volumeInfo || {});
+}
+// Trama dalla pagina Wikipedia italiana del libro (l'introduzione, che non svela il finale)
+async function wikiBookIntro(title, author){
+  const sur = anorm(surnameOf(author));
+  const j = await wjson(`https://it.wikipedia.org/w/api.php?action=query&format=json&origin=*&redirects=1&prop=extracts|description|pageprops&exintro=1&explaintext=1&exlimit=max&generator=search&gsrlimit=6&gsrsearch=` + encodeURIComponent(`${title} ${authorSearchName(author)}`));
+  const p = Object.values(j.query?.pages || {}).sort((a, b) => a.index - b.index)
+    .find(p => okPage(p) && sameTitle(p.title, title) && (anorm(p.extract || "").includes(sur) || anorm(p.description || "").includes(sur)) && /romanz|raccont|saggi|libr|opera|poem|fumett|novell|raccolta|autobiograf|memori/i.test((p.description || "") + " " + (p.extract || "").slice(0, 300)));
+  return p && (p.extract || "").length > 80 ? p.extract.trim() : "";
+}
+async function findBookInfo(b, need = { desc: true, pub: true, cover: true, pages: true }){
+  const title = b.title.length > 60 ? b.title.split(/[.:]/)[0].trim() : b.title.trim(), author = authorSearchName(b.author), sur = anorm(surnameOf(b.author));
+  const out = { desc: "", descFrom: "", pages: 0, pubYear: 0, cover: "" };
+  const okAuthor = list => (list || []).some(a => anorm(a).includes(sur));
+  // 1) Google Libri, edizioni italiane: trama dell'editore e numero di pagine
+  let gIt = [];
+  if (need.desc || need.pages) try { gIt = (await googleBooks(`intitle:${title} inauthor:${surnameOf(b.author)}`, true)).filter(v => sameTitle(v.title || "", title) && okAuthor(v.authors)); } catch(e){}
+  const gd = gIt.filter(v => v.description && v.language === "it").sort((a, b) => plain(b.description).length - plain(a.description).length)[0];
+  if (gd){ out.desc = plain(gd.description); out.descFrom = "Google Libri"; }
+  const pc = gIt.map(v => v.pageCount).filter(n => n > 30); if (pc.length) out.pages = pc.sort((a, b) => a - b)[Math.floor(pc.length / 2)];
+  // 2) Apple Books (negozio italiano)
+  if (!out.desc && need.desc) try {
+    const r = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(title + " " + author)}&media=ebook&entity=ebook&country=it&limit=10`);
+    if (r.ok){ const a = ((await r.json()).results || []).find(x => sameTitle(x.trackName || "", title) && anorm(x.artistName || "").includes(sur) && x.description);
+      if (a){ out.desc = plain(a.description); out.descFrom = "Apple Books"; } }
+  } catch(e){}
+  // 3) Wikipedia italiana
+  if (!out.desc && need.desc) try { const t = await wikiBookIntro(title, b.author); if (t){ out.desc = t; out.descFrom = "Wikipedia"; } } catch(e){}
+  // 4) Google Libri in altre lingue, poi Open Library
+  if (!out.desc && need.desc) try {
+    const v = (await googleBooks(`intitle:${title} inauthor:${surnameOf(b.author)}`, false)).find(v => v.description && sameTitle(v.title || "", title) && okAuthor(v.authors));
+    if (v){ out.desc = plain(v.description); out.descFrom = "Google Libri" + (v.language && v.language !== "it" ? ` (${v.language})` : ""); if (!out.pages && v.pageCount > 30) out.pages = v.pageCount; }
+  } catch(e){}
+  if (!out.desc && need.desc) try {
+    const sj = await wjson(`https://openlibrary.org/search.json?limit=5&fields=key,title,author_name&title=${encodeURIComponent(title)}&author=${encodeURIComponent(author)}`);
+    const d = (sj.docs || []).find(d => sameTitle(d.title || "", title));
+    if (d){ const w = await wjson(`https://openlibrary.org${d.key}.json`); const t = plain(typeof w.description === "object" ? w.description?.value : w.description).replace(/\([^)]*https?:[^)]*\)/g, "").replace(/-{3,}[\s\S]*$/, "").trim();
+      if (t.length > 60){ out.desc = t; out.descFrom = "Open Library (inglese)"; } }
+  } catch(e){}
+  if (out.desc) out.desc = cutText(out.desc);
+  if (need.pub) try { out.pubYear = await findPubYear(b) || 0; } catch(e){}
+  if (need.cover) try { out.cover = (await searchCovers(b))[0] || ""; } catch(e){}
+  return out;
+}
+// Scheda nuovo libro: riempie solo i campi vuoti
+let autoKey = "", autoBusy = false;
+async function autoFillForm(manual){
+  const t = $("fTitle").value.trim(), a = $("fAuthor").value.trim(), hint = $("fAutoHint");
+  if (!t || !a){ if (manual) hint.textContent = "Scrivi prima titolo e autore."; return; }
+  const k = norm(t) + "|" + authorKey(a);
+  if (autoBusy || (!manual && k === autoKey)) return;
+  if (!navigator.onLine){ if (manual) hint.textContent = "Serve la connessione a internet."; return; }
+  autoKey = k; autoBusy = true; hint.textContent = "Cerco trama, anno, pagine e copertina…"; $("fAuto").disabled = true;
+  let info = null; try { info = await findBookInfo({ title: t, author: a }); } catch(e){}
+  autoBusy = false; $("fAuto").disabled = false;
+  if ($("formOv").hidden || norm($("fTitle").value.trim()) + "|" + authorKey($("fAuthor").value.trim()) !== k) return;
+  const got = [];
+  if (info){
+    if (!$("fNotes").value.trim() && info.desc){ $("fNotes").value = info.desc; got.push("trama"); }
+    if (!$("fPub").value && info.pubYear){ $("fPub").value = info.pubYear; got.push("anno di pubblicazione"); }
+    if (!$("fPages").value && info.pages){ $("fPages").value = info.pages; got.push("pagine"); }
+    if (info.cover && !state.pendingCover && !(state.editing && (state.books.find(x => x.id === state.editing) || {}).coverUrl)){ state.pendingCover = { type: "url", url: info.cover }; drawFormCover(); got.push("copertina"); }
+  }
+  hint.textContent = got.length ? `Ho compilato: ${got.join(", ")}${info.descFrom && got.includes("trama") ? ` (trama da ${info.descFrom})` : ""}. Controlla prima di salvare.` : (manual ? "Non ho trovato altro da aggiungere." : "");
+}
+/* ---------- Completa le schede dei libri ---------- */
+let bookRun = null;
+function bookMissing(b){ const m = []; if (!(b.notes || "").trim()) m.push("trama"); if (!b.coverUrl && !b.coverLocal) m.push("copertina"); if (!b.pubYear) m.push("anno"); if (!b.pages) m.push("pagine"); return m; }
+function openBooksFill(){
+  const todo = () => state.books.filter(b => bookMissing(b).length);
+  const c = k => state.books.filter(b => bookMissing(b).includes(k)).length, n0 = todo().length;
+  $("menu").innerHTML = `<button type="button" id="bfBack" style="background:none;border:0;color:var(--accent);font:600 15px Inter,sans-serif;cursor:pointer;padding:6px 0;margin:-4px 0 10px">‹ Menu</button>
+    <h3>Completa le schede dei libri</h3>
+    <p>${n0 ? `Mancano ${c("trama")} trame, ${c("copertina")} copertine, ${c("anno")} anni di pubblicazione e ${c("pagine")} numeri di pagine. Li cerco su Google Libri, Apple Books, Wikipedia e Open Library. Riempio <b>solo quello che manca</b>: trame, copertine e foto che hai già non vengono mai toccate. Serve internet.` : "Tutti i libri hanno già trama, copertina, anno e pagine."}</p>
+    <p id="bfProg" style="font-weight:600"></p><div class="ok" id="bfOk"></div><div class="err" id="bfErr"></div><div id="bfMiss"></div>
+    <div class="actions"><button class="btn ghost" id="bfClose">Chiudi</button>${n0 ? `<button class="btn" id="bfGo">Completa (${n0} ${n0 === 1 ? "libro" : "libri"})</button>` : ""}</div>`;
+  $("menuOv").hidden = false; $("menu").scrollTop = 0;
+  $("bfBack").onclick = () => { if (bookRun) bookRun.stop = true; openMenu(); };
+  $("bfClose").onclick = () => { $("menuOv").hidden = true; };
+  if (!$("bfGo")) return;
+  $("bfGo").onclick = async () => {
+    if (bookRun){ bookRun.stop = true; return; }
+    if (!navigator.onLine){ $("bfErr").textContent = "Serve la connessione a internet."; return; }
+    const list = todo().map(b => b.id), run = bookRun = { stop: false }; let i = 0, done = 0; const f = { trama: 0, copertina: 0, anno: 0, pagine: 0 };
+    $("bfGo").textContent = "Ferma"; $("bfOk").textContent = ""; $("bfMiss").innerHTML = "";
+    const prog = () => `${done} di ${list.length} · ${f.trama} trame, ${f.copertina} copertine, ${f.anno} anni, ${f.pagine} pagine`;
+    const worker = async () => {
+      while (!run.stop && i < list.length){
+        const id = list[i++], b0 = state.books.find(x => x.id === id); if (!b0){ done++; continue; }
+        try {
+          const m = bookMissing(b0);
+          const info = await findBookInfo(b0, { desc: m.includes("trama"), pub: m.includes("anno"), cover: m.includes("copertina"), pages: m.includes("pagine") }), b = state.books.find(x => x.id === b0.id); if (!b) throw 0;
+          const patch = {};
+          if (!(b.notes || "").trim() && info.desc){ patch.notes = info.desc; f.trama++; }
+          if (!b.pubYear && info.pubYear){ patch.pubYear = info.pubYear; f.anno++; }
+          if (!b.pages && info.pages){ patch.pages = info.pages; f.pagine++; }
+          if (Object.keys(patch).length) updateBook(b.id, patch);
+          if (!b.coverUrl && !b.coverLocal && info.cover){ await setCoverFromUrl(b.id, info.cover); f.copertina++; }
+        } catch(e){}
+        done++; if ($("bfProg")) $("bfProg").textContent = prog();
+        await netSleep(400);
+      }
+    };
+    await Promise.all([worker(), worker()]);
+    bookRun = null; setMeta("lastChangeAt", new Date().toISOString()); try { render(); } catch(e){}
+    if ($("bfOk")) $("bfOk").textContent = (run.stop ? "Fermato. " : "Fatto. ") + prog().replace(/^\d+ di \d+ · /, "Trovate: ") + ".";
+    const rest = todo();
+    if ($("bfMiss") && rest.length) $("bfMiss").innerHTML = `<p style="margin-top:12px">Ancora incompleti (${rest.length}) — apri il libro e usa «Modifica»:</p>
+      <div style="max-height:220px;overflow:auto;font-size:13px;line-height:1.6;border:1px solid rgba(255,255,255,.12);border-radius:10px;padding:8px 10px">${rest.sort((a, b) => a.title.localeCompare(b.title, "it")).map(b => `<div><b>${esc(b.title)}</b> · ${esc(authorLabel(b.author))} · manca ${esc(bookMissing(b).join(", "))}</div>`).join("")}</div>`;
+    if ($("bfGo")) $("bfGo").remove();
+  };
+}
+
 /* ---------- Backup ---------- */
 function backupName(){ return "libreria-backup-" + new Date().toISOString().slice(0,10) + ".json"; }
 async function exportBackup(){
@@ -2084,6 +2275,7 @@ function openMenu(msg){
     <h3>Impostazioni</h3>
     <p>I libri sono salvati su questo dispositivo e funzionano anche offline. Per portarli su un altro dispositivo, esporta un backup e importalo lì.</p>
     <button class="item" id="mBackup"><span style="display:flex;align-items:center;gap:10px"><span aria-hidden="true">📁</span><span style="flex:1">Backup</span><span aria-hidden="true" style="opacity:.6">›</span></span><small>${esc(lastBackupText())}</small></button>
+    <button class="item" id="mBooks">Completa le schede dei libri<small>Trama, copertina, anno di pubblicazione e pagine che mancano · serve internet</small></button>
     <button class="item" id="mBios">Completa le schede degli autori<small>Scarica in un colpo da internet foto, biografie e opere che mancano</small></button>
     <button class="item" id="mText">Dimensione testo<small>Ingrandisci o rimpicciolisci il testo nelle schede dei libri</small></button>
     <div class="ok" id="mOk">${esc(msg || "")}</div>
@@ -2095,6 +2287,7 @@ function openMenu(msg){
   $("mBackup").onclick = () => openBackupMenu();
   $("mText").onclick = openTextSize;
   $("mBios").onclick = openAuthorBiosMenu;
+  $("mBooks").onclick = openBooksFill;
 }
 function openBackupMenu(msg){
   const n = state.books.length;
@@ -2301,6 +2494,7 @@ function openForm(book, opts = {}){
   state.pendingCover = null;
   state.fIsbn = book?.isbn || null;
   $("fScan").hidden = !!book; $("fScanHint").textContent = "";
+  $("fAutoHint").textContent = ""; autoKey = book ? norm(book.title) + "|" + authorKey(book.author) : "";
   $("fCoverHint").textContent = ""; $("fPicks").innerHTML = "";
   $("fTagNew").value = "";
   drawTagPick();
@@ -2460,6 +2654,11 @@ function openTagManager(){
 }
 $("fTagNew").addEventListener("keydown", e => { if (e.key === "Enter"){ e.preventDefault(); addNewTag(); } });
 let sortTouched = false;
+let autoT = null;
+const autoSoon = () => { if (state.editing) return; clearTimeout(autoT); autoT = setTimeout(() => autoFillForm(false), 1200); };
+$("fTitle").addEventListener("input", autoSoon); $("fAuthor").addEventListener("input", autoSoon);
+$("fTitle").addEventListener("change", autoSoon); $("fAuthor").addEventListener("change", autoSoon);
+$("fAuto").addEventListener("click", () => autoFillForm(true));
 $("fAuthor").addEventListener("input", () => { if (!sortTouched) $("fAuthorSort").value = authorLabel($("fAuthor").value); });
 $("fAuthorSort").addEventListener("input", () => { sortTouched = true; });
 $("fDate").addEventListener("change", e => { if (e.target.value) $("fYear").value = e.target.value.slice(0,4); });
@@ -2831,6 +3030,7 @@ async function applyIsbn(code, info, same){
   if (!$("fPages").value && info.pages) $("fPages").value = info.pages;
   if (info.cover && !state.pendingCover){ state.pendingCover = { type: "url", url: info.cover }; drawFormCover(); $("fCoverHint").textContent = "Copertina trovata con l'ISBN: se non è quella giusta usa «Cerca copertina online»."; }
   const dupB = same || state.books.find(b => norm(b.title) === norm(info.title) && authorKey(b.author) === authorKey(info.author || ""));
+  if (!$("fNotes").value.trim()) setTimeout(() => autoFillForm(false), 300);
   $("fScanHint").textContent = (dupB ? `Attenzione: «${dupB.title}» è già nella libreria${dupB.reading ? " (in lettura)" : dupB.list ? " (in lista)" : dupB.year ? ` (letto nel ${dupB.year})` : ""}. ` : "") + `Trovato: «${info.title}». Controlla i dati prima di salvare.`;
   if (!$("fPub").value && info.author){
     $("fPubHint").textContent = "Cerco l'anno della prima edizione…";
