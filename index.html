@@ -45,7 +45,8 @@ h1{font-family:"Cormorant Garamond",Georgia,serif;font-weight:600;font-size:clam
 .controls .search{flex:1 1 240px;position:relative}
 .controls .search input{padding-left:38px}
 .controls .search svg{position:absolute;left:13px;top:50%;transform:translateY(-50%);opacity:.6}
-.controls select{flex:0 1 230px}
+.controls select{flex:1 1 0;min-width:0}
+@media (max-width:640px){ .controls .search{flex-basis:100%} }
 .controls select[hidden]{display:none}
 .years{max-width:1100px;margin:0 auto;padding:8px 20px 4px;display:flex;gap:8px;overflow-x:auto;scrollbar-width:none}
 .years::-webkit-scrollbar{display:none}
@@ -174,6 +175,10 @@ main{max-width:1100px;margin:0 auto;padding:4px calc(20px + env(safe-area-inset-
 textarea.field{min-height:80px;resize:vertical}
 .hbtns{display:flex;gap:8px;align-items:center}
 .htitle{display:flex;align-items:center;gap:12px;min-width:0}
+/* Ingranaggio sempre in alto a destra, allineato al titolo, in tutte le pagine */
+header{position:relative}
+.htitle{padding-right:54px}
+#menuBtn{position:absolute;right:calc(20px + env(safe-area-inset-right));top:calc(30px + env(safe-area-inset-top))}
 .iconbtn.back{font-size:28px;padding-bottom:3px;flex:0 0 auto}
 .iconbtn[hidden],.btn[hidden],.home[hidden],.stats[hidden],#viewLib[hidden]{display:none}
 #homeLink{cursor:pointer}
@@ -353,7 +358,7 @@ textarea.quotesarea{min-height:0;height:58px;overflow:hidden;resize:none}
 .viewtoggle[hidden]{display:none}
 .cgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:16px 12px;padding:4px 4px 8px}
 @media (min-width:641px){ .cgrid{grid-template-columns:repeat(auto-fill,minmax(120px,1fr))} }
-.citem{background:none;border:0;padding:0;color:var(--ink);text-align:left;cursor:pointer;font:inherit;min-width:0}
+.citem{background:none;border:0;padding:0;color:var(--ink);text-align:left;cursor:pointer;font:inherit;min-width:0;width:90%;justify-self:center}
 .citem .cimg{position:relative;width:100%;aspect-ratio:2/3;border-radius:3px 5px 5px 3px;background:#100c09;overflow:hidden;box-shadow:0 6px 14px rgba(0,0,0,.5);transition:transform .2s ease}
 .citem:hover .cimg,.citem:focus-visible .cimg{transform:translateY(-4px)}
 .citem .cimg img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
@@ -405,7 +410,7 @@ textarea.quotesarea{min-height:0;height:58px;overflow:hidden;resize:none}
       <div class="sub" id="sub">&nbsp;</div>
     </div>
   </div>
-  <div class="hbtns"><button class="iconbtn" id="menuBtn" aria-label="Impostazioni"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button><button class="btn" id="addBtn" hidden>+ Aggiungi libro</button></div>
+  <div class="hbtns"><button class="btn" id="addBtn" hidden>+ Aggiungi libro</button><button class="iconbtn" id="menuBtn" aria-label="Impostazioni"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button></div>
 </header>
 
 <section id="viewHome" class="home">
@@ -577,7 +582,7 @@ textarea.quotesarea{min-height:0;height:58px;overflow:hidden;resize:none}
 
 <script>
 (() => {
-const APP_VERSION = "1.56";
+const APP_VERSION = "1.57";
 const PALETTE = ["#7a2e2a","#2f4a3a","#23395b","#c49a3a","#e6d9bd","#1f1d1b","#2c5d63","#5a3550","#a2512b","#6b7b8c","#6b6a3a","#8c2f4b","#3d3a6b","#b8b2a3","#45604d","#9b6b43"];
 const NOW_YEAR = new Date().getFullYear();
 const state = { fIsbn: null, mode: "spine", books: [], view: NOW_YEAR, q: "", author: "", tag: "", ftags: [], newId: null, editing: null, rating: 0, color: "" };
