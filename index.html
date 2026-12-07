@@ -400,33 +400,35 @@ textarea.quotesarea{min-height:0;height:58px;overflow:hidden;resize:none}
 .grp-book .gst{display:inline-block;margin-top:0;font-size:11px;color:var(--accent)}
 .grp-book .gth{margin-top:0}
 
-/* Pagina iniziale più compatta sul telefono: tutto sta nello schermo, scritta in fondo compresa */
+/* Pagina iniziale compatta sul telefono: tutto sta nello schermo, scritta in fondo compresa */
 @media (max-width:640px){
-  header{padding-top:calc(16px + env(safe-area-inset-top))}
-  #menuBtn{top:calc(16px + env(safe-area-inset-top))}
-  .home{padding-top:10px;padding-bottom:calc(8px + env(safe-area-inset-bottom));gap:10px;min-height:calc(100vh - 90px - env(safe-area-inset-top));min-height:calc(100dvh - 90px - env(safe-area-inset-top))}
-  .home .banner{padding:10px 12px;gap:8px;border-radius:14px}
-  .home .banner b{font-size:14px}
-  .home .banner span{font-size:12.5px;margin-top:2px;line-height:1.35}
-  .home .banner .btn{padding:7px 14px;font-size:13px}
-  .home .reading{padding:10px 14px 10px;border-radius:16px}
-  .home .reading-head{margin-bottom:2px}
-  .home .reading-head h2{font-size:21px}
-  .home .rcovers{gap:10px;padding-top:4px}
-  .home .rcover{width:64px}
-  .home .rc-img{width:40px;height:60px;--row:60px}
-  .home .rc-img img{width:40px;height:60px}
-  .home .rc-t{margin-top:4px}
-  .home .card{padding:10px 12px;gap:12px;border-radius:16px}
-  .home .card-art{width:84px;height:62px;border-bottom-width:6px}
-  .home .card-art.wish .lens{width:52px;height:52px}
-  .home .card-title{font-size:26px}
-  .home #wishTitle{font-size:20px!important}
-  .home .card-sub{font-size:13px;margin-top:3px;line-height:1.3}
-  .home .chev{font-size:24px}
-  .home .goal{padding:12px 14px;margin-top:0}
-  .home .credits{padding-top:6px;line-height:1.4}
+  header{padding-top:calc(18px + env(safe-area-inset-top))}
+  #menuBtn{top:calc(18px + env(safe-area-inset-top))}
+  .home{padding-top:24px;padding-bottom:calc(6px + env(safe-area-inset-bottom));gap:10px;min-height:calc(100vh - 100px - env(safe-area-inset-top));min-height:calc(100dvh - 100px - env(safe-area-inset-top))}
+  .home .banner{padding:11px 13px;gap:8px;border-radius:15px}
+  .home .banner b{font-size:14.5px}
+  .home .banner span{font-size:13px;margin-top:3px;line-height:1.4}
+  .home .banner .btn{padding:9px 16px;font-size:13.5px}
+  .home .reading{padding:13px 17px 12px;border-radius:18px}
+  .home .reading-head{margin-bottom:5px}
+  .home .reading-head h2{font-size:25px}
+  .home .rcovers{gap:13px;padding-top:6px}
+  .home .rcover{width:78px}
+  .home .rc-img{width:50px;height:75px;--row:75px}
+  .home .rc-img img{width:50px;height:75px}
+  .home .rc-t{margin-top:6px;font-size:12px}
+  .home .rc-d{font-size:11.5px}
+  .home .card{padding:9px 13px;gap:12px;border-radius:18px}
+  .home .card-art{width:84px;height:62px;border-bottom-width:7px}
+  .home .card-art.wish .lens{width:56px;height:56px}
+  .home .card-sub{font-size:13.5px;margin-top:4px;line-height:1.35}
+  .home .chev{font-size:25px}
+  .home .goal{padding:14px 15px;margin-top:0}
+  .home .credits{padding-top:4px;line-height:1.4}
 }
+/* Stesso carattere per Libreria, Da cercare / Da leggere e Approfondimenti */
+.home .card-title{font-size:24px;white-space:nowrap;letter-spacing:-.2px}
+@media (max-width:420px){ .home .card-title{font-size:22px} }
 </style>
 </head>
 <body>
@@ -455,7 +457,7 @@ textarea.quotesarea{min-height:0;height:58px;overflow:hidden;resize:none}
   <button class="card" id="goWish">
     <div class="card-art wish" id="homeWish"></div>
     <div class="card-body">
-      <div class="card-title" id="wishTitle" style="font-size:24px;white-space:nowrap;letter-spacing:-.2px">Da cercare <span style="color:var(--muted)">/</span> Da leggere</div>
+      <div class="card-title" id="wishTitle">Da cercare <span style="color:var(--muted)">/</span> Da leggere</div>
       <div class="card-sub" id="homeWishSub"></div>
     </div>
     <span class="chev">›</span>
@@ -463,7 +465,7 @@ textarea.quotesarea{min-height:0;height:58px;overflow:hidden;resize:none}
   <button class="card" id="goStats">
     <div class="card-art bars" id="homeBars"></div>
     <div class="card-body">
-      <div class="card-title" id="statsTitle" style="white-space:nowrap;letter-spacing:-.2px">Approfondimenti</div>
+      <div class="card-title" id="statsTitle">Approfondimenti</div>
       <div class="card-sub" id="homeStatsSub"></div>
     </div>
     <span class="chev">›</span>
@@ -610,7 +612,7 @@ textarea.quotesarea{min-height:0;height:58px;overflow:hidden;resize:none}
 
 <script>
 (() => {
-const APP_VERSION = "1.58";
+const APP_VERSION = "1.60";
 const PALETTE = ["#7a2e2a","#2f4a3a","#23395b","#c49a3a","#e6d9bd","#1f1d1b","#2c5d63","#5a3550","#a2512b","#6b7b8c","#6b6a3a","#8c2f4b","#3d3a6b","#b8b2a3","#45604d","#9b6b43"];
 const NOW_YEAR = new Date().getFullYear();
 const state = { fIsbn: null, mode: "spine", books: [], view: NOW_YEAR, q: "", author: "", tag: "", ftags: [], newId: null, editing: null, rating: 0, color: "" };
@@ -1717,12 +1719,13 @@ const LENS_SVG = `<svg class="lens" viewBox="0 0 100 100" aria-hidden="true">
   <circle cx="40" cy="40" r="28" fill="none" stroke="#8a6326" stroke-width="2" stroke-opacity=".7"/>
   <path d="M24 32 A18 18 0 0 1 36 21" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="4" stroke-linecap="round"/>
 </svg>`;
+// I tre titoli della pagina iniziale hanno tutti la stessa grandezza: quella con cui "Da cercare / Da leggere" sta su una riga
 function fitWishTitle(){
-  for (const [id, start] of [["wishTitle", 24], ["statsTitle", 30]]){
-    const t = $(id); if (!t || !t.offsetParent) continue;
-    let fs = start; t.style.fontSize = fs + "px";
-    while (t.scrollWidth > t.clientWidth && fs > 12){ fs -= 0.5; t.style.fontSize = fs + "px"; }
-  }
+  const t = $("wishTitle"); if (!t || !t.offsetParent) return;
+  const all = [...document.querySelectorAll("#viewHome .card-title")];
+  let fs = window.innerWidth > 640 ? 30 : 24;
+  all.forEach(x => x.style.fontSize = fs + "px");
+  while (fs > 14 && all.some(x => x.scrollWidth > x.clientWidth)){ fs -= 0.5; all.forEach(x => x.style.fontSize = fs + "px"); }
 }
 window.addEventListener("resize", fitWishTitle);
 function renderWish(){
