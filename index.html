@@ -240,7 +240,7 @@ header{position:relative}
 .rc-img .spine{cursor:pointer;padding:0;min-width:16px}
 .rc-img .spine .txt{display:none}
 .rc-t{font-size:11px;line-height:1.25;margin-top:6px;color:var(--muted);overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
-.rc-a{font-size:10.5px;line-height:1.2;margin-top:2px;color:var(--ink);opacity:.8;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.rc-a{font-size:9.5px;line-height:1.2;margin-top:2px;color:var(--ink);opacity:.75;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .rc-d{font-size:10.5px;line-height:1.2;margin-top:3px;color:var(--accent)}
 .quick{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
 .quick button{background:var(--field);border:1px solid var(--line);color:var(--ink);border-radius:999px;padding:7px 12px;font-size:13px;cursor:pointer}
@@ -418,7 +418,7 @@ textarea.quotesarea{min-height:0;height:58px;overflow:hidden;resize:none}
   .home .rc-img{width:60px;height:90px;--row:90px}
   .home .rc-img img{width:60px;height:90px}
   .home .rc-t{margin-top:6px;font-size:12px}
-  .home .rc-a{font-size:11.5px;-webkit-line-clamp:1}
+  .home .rc-a{font-size:10px;-webkit-line-clamp:1}
   .home .rc-d{font-size:11.5px}
   .home .card{padding:9px 13px;gap:12px;border-radius:18px}
   .home .card-art{width:84px;height:62px;border-bottom-width:7px}
@@ -614,7 +614,7 @@ textarea.quotesarea{min-height:0;height:58px;overflow:hidden;resize:none}
 
 <script>
 (() => {
-const APP_VERSION = "1.61";
+const APP_VERSION = "1.62";
 const PALETTE = ["#7a2e2a","#2f4a3a","#23395b","#c49a3a","#e6d9bd","#1f1d1b","#2c5d63","#5a3550","#a2512b","#6b7b8c","#6b6a3a","#8c2f4b","#3d3a6b","#b8b2a3","#45604d","#9b6b43"];
 const NOW_YEAR = new Date().getFullYear();
 const state = { fIsbn: null, mode: "spine", books: [], view: NOW_YEAR, q: "", author: "", tag: "", ftags: [], newId: null, editing: null, rating: 0, color: "" };
