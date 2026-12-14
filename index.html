@@ -590,6 +590,7 @@ textarea.quotesarea{min-height:0;height:58px;overflow:hidden;resize:none}
   <div class="sheet menu" id="menu"></div>
 </div>
 <input type="file" id="importFile" accept=".json,application/json" hidden>
+<script src="sync.js" data-app="libreria"></script>
 <input type="file" id="photoFile" accept="image/*" hidden>
 <input type="file" id="authorPhotoFile" accept="image/*" hidden>
 <input type="file" id="barcodePhoto" accept="image/*" capture="environment" hidden>
@@ -614,7 +615,7 @@ textarea.quotesarea{min-height:0;height:58px;overflow:hidden;resize:none}
 
 <script>
 (() => {
-const APP_VERSION = "1.62";
+const APP_VERSION = "1.63";
 const PALETTE = ["#7a2e2a","#2f4a3a","#23395b","#c49a3a","#e6d9bd","#1f1d1b","#2c5d63","#5a3550","#a2512b","#6b7b8c","#6b6a3a","#8c2f4b","#3d3a6b","#b8b2a3","#45604d","#9b6b43"];
 const NOW_YEAR = new Date().getFullYear();
 const state = { fIsbn: null, mode: "spine", books: [], view: NOW_YEAR, q: "", author: "", tag: "", ftags: [], newId: null, editing: null, rating: 0, color: "" };
@@ -2311,7 +2312,8 @@ function menuFolder(title, items, msg){
 function openMenu(msg){
   $("menu").innerHTML = `
     <h3>Impostazioni</h3>
-    <p>I libri sono salvati su questo dispositivo e funzionano anche offline. Per portarli su un altro dispositivo, esporta un backup e importalo lì.</p>
+    <p>I libri sono salvati su questo dispositivo e funzionano anche offline. Con la sincronizzazione restano uguali su tutti i tuoi dispositivi.</p>
+    <button class="item" id="mSync"><span style="display:flex;align-items:center;gap:10px"><span aria-hidden="true">☁️</span><span style="flex:1">Sincronizzazione</span><span aria-hidden="true" style="opacity:.6">›</span></span><small>${esc(window.AppSync ? AppSync.statusText() : "Non disponibile")}</small></button>
     <button class="item" id="mBackup"><span style="display:flex;align-items:center;gap:10px"><span aria-hidden="true">📁</span><span style="flex:1">Backup</span><span aria-hidden="true" style="opacity:.6">›</span></span><small>${esc(lastBackupText())}</small></button>
     <button class="item" id="mBooks">Completa le schede dei libri<small>Trama, copertina, anno di pubblicazione e pagine che mancano · serve internet</small></button>
     <button class="item" id="mBios">Completa le schede degli autori<small>Scarica in un colpo da internet foto, biografie e opere che mancano</small></button>
@@ -2323,6 +2325,7 @@ function openMenu(msg){
   $("menuOv").hidden = false; $("menu").scrollTop = 0;
   $("mClose").onclick = () => $("menuOv").hidden = true;
   $("mBackup").onclick = () => openBackupMenu();
+  $("mSync").onclick = () => { if (window.AppSync) AppSync.open($("menu"), () => openMenu()); };
   $("mText").onclick = openTextSize;
   $("mBios").onclick = openAuthorBiosMenu;
   $("mBooks").onclick = openBooksFill;

@@ -1,7 +1,7 @@
 // Service worker: rende "La mia libreria" utilizzabile offline.
-const CACHE = "libreria-v7";
+const CACHE = "libreria-v8";
 const COVERS = "libreria-covers";
-const SHELL = ["./", "index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png", "apple-touch-icon.png"];
+const SHELL = ["./", "index.html", "sync.js", "manifest.webmanifest", "icon-192.png", "icon-512.png", "apple-touch-icon.png"];
 const COVER_HOSTS = ["mzstatic.com", "books.google.com", "books.googleusercontent.com", "covers.openlibrary.org", "archive.org", "wikimedia.org"];
 
 self.addEventListener("install", e => {
