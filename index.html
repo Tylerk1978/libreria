@@ -181,7 +181,7 @@ header{position:relative}
 #menuBtn{position:absolute;right:calc(20px + env(safe-area-inset-right));top:calc(30px + env(safe-area-inset-top))}
 .iconbtn.back{font-size:28px;padding-bottom:3px;flex:0 0 auto}
 .iconbtn[hidden],.btn[hidden],.home[hidden],.stats[hidden],#viewLib[hidden]{display:none}
-#homeLink{cursor:pointer}
+#homeLink{cursor:pointer;font-size:clamp(42px,11vw,60px)}
 /* Titolo con piccolo scaffale accanto al nome */
 #homeLink .logo{display:inline-flex;align-items:flex-end;gap:.34em}
 #homeLink .lg-books{display:inline-flex;align-items:flex-end;gap:.045em;height:.98em;margin-bottom:.06em}
@@ -453,7 +453,6 @@ textarea.quotesarea{min-height:0;height:58px;overflow:hidden;resize:none}
 
 <section id="viewHome" class="home">
   <div id="homeBanner" class="span2"></div>
-  <div id="homeReading"></div>
   <button class="card" id="goLib">
     <div class="card-art" id="homeShelf"></div>
     <div class="card-body">
@@ -478,6 +477,7 @@ textarea.quotesarea{min-height:0;height:58px;overflow:hidden;resize:none}
     </div>
     <span class="chev">›</span>
   </button>
+  <div id="homeReading"></div>
   <footer class="credits span2" id="credits"></footer>
 </section>
 
@@ -621,7 +621,7 @@ textarea.quotesarea{min-height:0;height:58px;overflow:hidden;resize:none}
 
 <script>
 (() => {
-const APP_VERSION = "1.64";
+const APP_VERSION = "1.65";
 const PALETTE = ["#7a2e2a","#2f4a3a","#23395b","#c49a3a","#e6d9bd","#1f1d1b","#2c5d63","#5a3550","#a2512b","#6b7b8c","#6b6a3a","#8c2f4b","#3d3a6b","#b8b2a3","#45604d","#9b6b43"];
 const NOW_YEAR = new Date().getFullYear();
 const state = { fIsbn: null, mode: "spine", books: [], view: NOW_YEAR, q: "", author: "", tag: "", ftags: [], newId: null, editing: null, rating: 0, color: "" };
