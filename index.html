@@ -437,6 +437,10 @@ textarea.quotesarea{min-height:0;height:58px;overflow:hidden;resize:none}
 /* Stesso carattere per Libreria, Da cercare / Da leggere e Approfondimenti */
 .home .card-title{font-size:24px;white-space:nowrap;letter-spacing:-.2px}
 @media (max-width:420px){ .home .card-title{font-size:22px} }
+/* "Sto leggendo" staccato dal resto, con un fregio dorato sopra */
+#homeReading{margin-top:14px;padding-top:26px;position:relative}
+#homeReading::before{content:'\2726';position:absolute;left:0;right:0;top:0;text-align:center;color:#c9a05a;font-size:12px;line-height:12px;background:linear-gradient(#5a4636,#5a4636) left 6px/calc(50% - 16px) 1px no-repeat,linear-gradient(#5a4636,#5a4636) right 6px/calc(50% - 16px) 1px no-repeat}
+#homeReading:empty{display:none}
 </style>
 </head>
 <body>
@@ -621,7 +625,7 @@ textarea.quotesarea{min-height:0;height:58px;overflow:hidden;resize:none}
 
 <script>
 (() => {
-const APP_VERSION = "1.66";
+const APP_VERSION = "1.67";
 const PALETTE = ["#7a2e2a","#2f4a3a","#23395b","#c49a3a","#e6d9bd","#1f1d1b","#2c5d63","#5a3550","#a2512b","#6b7b8c","#6b6a3a","#8c2f4b","#3d3a6b","#b8b2a3","#45604d","#9b6b43"];
 const NOW_YEAR = new Date().getFullYear();
 const state = { fIsbn: null, mode: "spine", books: [], view: NOW_YEAR, q: "", author: "", tag: "", ftags: [], newId: null, editing: null, rating: 0, color: "" };
